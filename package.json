@@ -1,0 +1,1 @@
+{ "name": "twilight-sword-devkit", "private": true, "type": "module", "dependencies": { "jsdom": "^24.0.0" } }
