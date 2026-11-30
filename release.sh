@@ -20,7 +20,7 @@ for f in $(python3 -c "import json;print(' '.join(json.load(open('module.json'))
 done
 for j in $(find lang -name '*.json' 2>/dev/null); do python3 -c "import json;json.load(open('$j'))" || { echo "BAD JSON $j"; exit 1; }; done
 OUT="$DIR/../dist/$ID-$VER"; mkdir -p "$OUT"; rm -f "$OUT/module.zip"
-INCL=$(ls -d module.json README.md scripts styles lang fonts assets templates packs 2>/dev/null | tr '\n' ' ' || true)
+INCL=$(ls -d module.json README.md scripts styles lang fonts assets templates packs data 2>/dev/null | tr '\n' ' ' || true)
 zip -qr "$OUT/module.zip" $INCL -x '*/tests/*' '*/.DS_Store'
 cp module.json "$OUT/"
 unzip -p "$OUT/module.zip" module.json | grep -q "\"version\": \"$VER\"" || { echo "zip has wrong version"; exit 1; }
