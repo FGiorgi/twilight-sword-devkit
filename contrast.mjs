@@ -3,18 +3,19 @@
 // (3:1 for large text ≥24px or bold ≥18.66px) against its effective background.
 // Usage: node contrast.mjs <page.html> [more.html…] [--dark]   (--dark adds class "theme-dark tsa-sheet-dark" to <body>)
 // Exit code 1 when any text fails. Also: node contrast.mjs page.html --shot out.png  → saves a full-page screenshot.
-import { chromium } from "/opt/npm-tools/node_modules/playwright/index.mjs";
+import { chromium } from "playwright-core";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const args = process.argv.slice(2);
 const files = args.filter(a => !a.startsWith("--") && !/\.png$/.test(a));
 const dark = args.includes("--dark");
 const shot = args[args.indexOf("--shot") + 1];
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.platform === "win32" ? { channel: "msedge" } : {});
 let fails = 0;
 for (const f of files) {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
-  await page.goto("file://" + resolve(f));
+  await page.goto(pathToFileURL(resolve(f)).href);
   if (dark) await page.evaluate(() => document.body.classList.add("theme-dark", "tsa-sheet-dark"));
   await page.waitForTimeout(150);
   if (args.includes("--shot") && shot) await page.screenshot({ path: shot, fullPage: true });

@@ -8,7 +8,7 @@ Repo: `FGiorgi/twilight-sword-devkit` (public, files on the main branch, not a r
 curl -sL -o /tmp/devkit.zip https://github.com/FGiorgi/twilight-sword-devkit/archive/refs/heads/main.zip \
   && unzip -oq /tmp/devkit.zip -d ~ && mv ~/twilight-sword-devkit-main ~/devkit && cd ~/devkit && npm i --silent jsdom@24
 ```
-Playwright + Chromium are preinstalled in the sandbox (`/opt/npm-tools/node_modules/playwright`).
+On Windows: Node.js and Git Bash are enough. Run `npm i` in the devkit folder; `contrast.mjs` uses the installed Microsoft Edge, `release.sh` uses Windows' own `tar.exe` when `zip` is missing.
 
 ## Tools
 | Command | What it does |

@@ -6,4 +6,4 @@ ID="$1"; DEST="${2:-$HOME/work}/$ID"
 mkdir -p "$DEST"; cd "$DEST"
 curl -sfL -o /tmp/$ID.zip "https://github.com/FGiorgi/$ID/releases/latest/download/module.zip" || { echo "download failed for $ID"; exit 1; }
 unzip -oq /tmp/$ID.zip
-echo "$ID $(python3 -c "import json;print(json.load(open('module.json'))['version'])") -> $DEST"
+echo "$ID $(node -p "JSON.parse(require('fs').readFileSync('module.json','utf8')).version") -> $DEST"
