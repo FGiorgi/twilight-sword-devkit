@@ -1,0 +1,97 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="fa/css/all.min.css">
+<link rel="stylesheet" href="hud/styles/hud.css">
+<style>
+@font-face { font-family: "TSUI Alegreya"; font-weight: 400; src: url(ui/fonts/alegreya-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "TSUI Alegreya"; font-weight: 400; font-style: italic; src: url(ui/fonts/alegreya-latin-400-italic.woff2) format("woff2"); }
+@font-face { font-family: "TSUI Alegreya"; font-weight: 700; src: url(ui/fonts/alegreya-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "TSUI Alegreya SC"; font-weight: 400; src: url(ui/fonts/alegreya-sc-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "TSUI Alegreya SC"; font-weight: 700; src: url(ui/fonts/alegreya-sc-latin-700-normal.woff2) format("woff2"); }
+html, body { margin: 0; height: 100%; }
+/* Foundry's own button style, to prove the HUD's reset wins */
+button { background: #ccc; border: 3px solid red; font: 13px Arial; padding: 6px; border-radius: 0; }
+body { background: radial-gradient(ellipse at 30% 40%, #6e8f52 0 18%, transparent 19%), radial-gradient(ellipse at 70% 60%, #4f6e3a 0 22%, transparent 23%),
+  radial-gradient(ellipse at 50% 20%, #7a9a5e 0 15%, transparent 16%), #5d7d45; }
+</style></head><body>
+<script>
+const Q = new URLSearchParams(location.search);
+const svgIcon = (bg, glyph) => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' fill='${bg}'/><text x='32' y='44' font-size='34' text-anchor='middle' fill='#fff' font-family='Georgia'>${glyph}</text></svg>`);
+const portrait = (bg) => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='128' height='128'><rect width='128' height='128' fill='${bg}'/><circle cx='64' cy='50' r='24' fill='#3a2415'/><ellipse cx='64' cy='122' rx='44' ry='38' fill='#3a2415'/></svg>`);
+window.LOG = { chat: [], notes: [], api: [], updates: [] };
+const hooks = {};
+window.Hooks = { on: (n, f) => (hooks[n] ??= []).push(f), once: (n, f) => (hooks[n] ??= []).push(f), callAll: (n, ...a) => (hooks[n] ?? []).forEach(f => f(...a)) };
+const settings = {};
+window.foundry = { utils: {
+  escapeHTML: s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
+  debounce: (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; },
+  deepClone: o => JSON.parse(JSON.stringify(o)),
+}, applications: { api: { DialogV2: { wait: async () => (window.LOG.api.push("dialog"), "no"), confirm: async () => true } } } };
+window.CONST = { DOCUMENT_OWNERSHIP_LEVELS: { OWNER: 3 } };
+window.ui = { notifications: { warn: m => LOG.notes.push(["warn", m]), error: m => LOG.notes.push(["error", m]), info: m => LOG.notes.push(["info", m]) } };
+let seed = Number(Q.get("seed") ?? 5);
+window.Roll = class { constructor(f) { this.formula = f; } async evaluate() {
+  const m = this.formula.match(/^(\d*)d(\d+)(k[hl])?/); if (!m) { this.total = Number(this.formula) || 0; return this; }
+  const n = Number(m[1] || 1), faces = Number(m[2]); const r = Array.from({ length: n }, () => (seed = (seed * 7 + 3) % faces) + 1);
+  this.total = m[3] === "kl" ? Math.min(...r) : m[3] === "kh" ? Math.max(...r) : r.reduce((a, b) => a + b, 0); this.dice = r; return this; } };
+window.ChatMessage = { create: async d => (LOG.chat.push(d), d), getSpeaker: () => ({}), getWhisperRecipients: () => [] };
+
+function makeItem(id, name, img, p, extra = {}) { return { id, name, img, sort: 0, system: { props: p }, flags: {}, update: async u => { LOG.updates.push([name, u]); Object.entries(u).forEach(([k, v]) => p[k.replace("system.props.", "")] = v); }, delete: async () => {}, setFlag: async () => {}, ...extra }; }
+const items = [
+  makeItem("w1", "Longsword", svgIcon("#7d6b57", "⚔"), { wtype: "M", damage: "1d8", ability: "str", durability: 3, equipped: true, accurate: true, description: "" }),
+  makeItem("w2", "Shortbow", svgIcon("#8a5a2a", "➶"), { wtype: "R", damage: "1d6", ability: "agl", durability: 2, equipped: true }),
+  makeItem("w3", "Oak Staff", svgIcon("#3f7f86", "✦"), { wtype: "M", damage: "1d4", ability: "str", equipped: true, arcane: true }),
+  makeItem("f1", "Second Wind", svgIcon("#5a4a3a", "F"), { source: "Way", activation: "1 Stamina", description: "<p>Once per Rest, regain 2 Hearts at the start of your Turn.</p>" }),
+  makeItem("f2", "Iron Grip", svgIcon("#5a4a3a", "F"), { source: "Way", activation: "Passive" }),
+  makeItem("f3", "Battle Cry", svgIcon("#5a4a3a", "F"), { source: "Way", activation: "Action" }),
+  makeItem("f4", "Keen Eye", svgIcon("#5a4a3a", "F"), { source: "Kin", activation: "Passive" }),
+  makeItem("s1", "Flame Lash", svgIcon("#4b2a6a", "✧"), { sability: "kno", category: "Spell", sdamage: "1d6", srange: "Near", sduration: "Instant", effect: "<p>A whip of fire.</p>", expended: false }),
+  makeItem("s2", "Mending Light", svgIcon("#4b2a6a", "✧"), { sability: "wil", category: "Blessing", sdamage: "0", srange: "Touch", sduration: "Instant" }),
+  makeItem("s3", "Frost Ward", svgIcon("#4b2a6a", "✧"), { sability: "wil", category: "Spell", expended: true }),
+  makeItem("g1", "Healing Draught", svgIcon("#8a1f1f", "P"), { gcat: "Potion", qty: 2, gdice: "1d4", gapply: "hearts" }),
+  makeItem("g2", "Torch", svgIcon("#a05a10", "T"), { gcat: "Item", qty: 3 }),
+];
+if (Q.get("unarmed")) items.splice(0, 3);
+const champP = { hope: 2, hearts: 9, hearts_max: 12, stamina: 3, stamina_max: 5, armor: 2, str: 8, agl: 7, vit: 7, per: 6, wil: 6, kno: 5, cha: 6, ste: 5, dis_agl: 1, fx_favor: Q.get("favor") ? 1 : 0, fx_invisible: 1, st_blind: Q.get("blind") ? true : false, kin: "huma" };
+const champ = { id: "c1", name: "Aria", img: portrait("#c58b5a"), isOwner: true, ownership: { u1: 3 }, system: { template: "tChamp", props: champP }, statuses: new Set(), effects: [], flags: {},
+  items: Object.assign(items, { get: id => items.find(i => i.id === id) }),
+  update: async u => { LOG.updates.push(["actor", u]); Object.entries(u).forEach(([k, v]) => champP[k.replace("system.props.", "")] = v); window.Hooks.callAll("updateActor", champ); },
+  getActiveTokens: () => [] };
+const monP = { threat: 2, hearts: 14, hearts_max: 14, armor: 1, stamina: 2, m_die: "4",
+  actions: { a: { a_num: 1, a_name: "Bite", a_hit: 6, a_dmg: "2d6", a_kind: "red" }, b: { a_num: 2, a_name: "Tail Sweep", a_hit: 5, a_dmg: "1d8" }, c: { a_num: 3, a_name: "Roar", a_hit: 0, a_dmg: "0", a_effect: "All Champions in Close range test WIL or become Frightened until the end of the Round." }, d: { a_num: 4, a_name: "Pounce", a_hit: 7, a_dmg: "1d10", a_kind: "blue", a_stam: true } },
+  specials: { s: { s_name: "Fire Breath", s_hit: 0, s_dmg: "2d6", s_stam: true } }, mfeats: { f: { f_name: "Thick Hide", f_text: "Armor 1." } } };
+const mon = { id: "m1", name: "Wyvern", img: portrait("#4f6a3a"), isOwner: true, isToken: true, system: { template: "tMon", props: monP }, statuses: new Set(), effects: [], flags: {}, items: Object.assign([], { get: () => null }),
+  update: async u => { LOG.updates.push(["monster", u]); Object.entries(u).forEach(([k, v]) => monP[k.replace("system.props.", "")] = v); window.Hooks.callAll("updateActor", mon); }, getActiveTokens: () => [] };
+const gmMode = Q.get("mode") === "gm";
+const templates = { tChamp: { name: "Champion" }, tMon: { name: "Monster" } };
+window.game = {
+  i18n: { lang: Q.get("lang") ?? "en" },
+  user: { id: "u1", isGM: gmMode || Q.get("gm") === "1", character: gmMode ? null : champ },
+  actors: Object.assign([champ], { get: id => templates[id] ?? null, filter: f => [champ].filter(f) }),
+  items: { get: () => null },
+  settings: {
+    register: (m, k, o) => { settings[`${m}.${k}`] = o.default; },
+    get: (m, k) => { const key = `${m}.${k}`; if (!(key in settings)) throw new Error("not registered " + key); return settings[key]; },
+    set: async (m, k, v) => { settings[`${m}.${k}`] = v; },
+  },
+  modules: new Map([["twilight-sword-hud", { active: true }], ["twilight-sword-automation", { active: true, api: {
+    rollInitiativeFor: a => LOG.api.push("init"), askEdgeAndRoll: a => LOG.api.push("initEdge"), openCrafting: () => LOG.api.push("craft"),
+    payStamina: async (a, n) => { LOG.api.push("pay" + n); await a.update({ "system.props.stamina": a.system.props.stamina - n }); return true; },
+    usesOf: f => f.name === "Second Wind" ? { max: 2 } : f.name === "Battle Cry" ? { max: 1 } : null, usesLeft: (a, f) => f.name === "Second Wind" ? 1 : 0,
+    monsterRandomAction: () => LOG.api.push("random"), rotationOf: () => ({ active: true, last: 2, used: [1, 2] }),
+    shortRest: () => LOG.api.push("shortRest"), longRest: () => LOG.api.push("longRest"),
+  } }]]),
+};
+const tok = { actor: gmMode ? mon : champ, document: { id: "t1", texture: { src: gmMode ? mon.img : champ.img } } };
+window.canvas = { ready: true, tokens: { controlled: Q.get("none") ? [] : [tok] } };
+window.HOOKS = hooks;
+</script>
+<script type="module">
+await import("./hud/scripts/hud.js");
+Hooks.callAll("init"); Hooks.callAll("ready");
+const set = JSON.parse(new URLSearchParams(location.search).get("set") ?? "null");
+if (set) for (const [k, v] of Object.entries(set)) await game.settings.set("twilight-sword-hud", k, v);
+const HUD = game.modules.get("twilight-sword-hud").api.HUD; HUD.render();
+window.READY = true;
+</script>
+</body></html>
